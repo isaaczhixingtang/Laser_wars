@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Laser Wars 3D - 4-Team Laser Tag Battle</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <!-- 3D Canvas -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Crosshair (Normal View) -->
+  <div id="crosshair" class="crosshair-normal">
+    <div class="ch-dot"></div>
+    <div class="ch-line line-top"></div>
+    <div class="ch-line line-bottom"></div>
+    <div class="ch-line line-left"></div>
+    <div class="ch-line line-right"></div>
+  </div>
+
+  <!-- Sniper Telescope Scope Overlay ('A' Key Toggle) -->
+  <div id="scope-overlay" class="scope-overlay hidden">
+    <div class="scope-vignette"></div>
+    <div class="scope-viewfinder">
+      <div class="scope-ring"></div>
+      <div class="scope-grid"></div>
+      <div class="scope-crosshair">
+        <div class="scope-line vertical-top"></div>
+        <div class="scope-line vertical-bottom"></div>
+        <div class="scope-line horizontal-left"></div>
+        <div class="scope-line horizontal-right"></div>
+        <div class="scope-ticks"></div>
+      </div>
+      <div class="scope-info top-left">
+        <span class="badge-scope">TELESCOPE SCOPE 4X</span>
+        <div class="target-readout">RANGE: <span id="scope-range">--</span>m</div>
+      </div>
+      <div class="scope-info top-right">
+        <span class="thermal-mode">OPTICS: THERMAL GLOW</span>
+        <div class="sensor-readout">TARGET LOCK: <span id="scope-target">SEARCHING</span></div>
+      </div>
+      <div class="scope-info bottom-left">
+        <div class="mode-indicator">PRESS 'T' TO EXIT SCOPE</div>
+      </div>
+      <div class="scope-info bottom-right">
+        <div class="power-gauge">
+          <span>HIGH CAPACITOR</span>
+          <div class="power-bar"><div id="scope-power-fill" class="power-fill"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Game HUD -->
+  <div id="hud-container">
+    <!-- Top Bar: Team Scores / Survival Counters -->
+    <div id="team-stats">
+      <div class="team-card red-team" id="card-red">
+        <div class="team-header">
+          <span class="team-dot"></span>
+          <span class="team-name">RED TEAM</span>
+        </div>
+        <div class="team-count"><span id="count-red">20</span><span class="total">/20</span></div>
+      </div>
+      <div class="team-card yellow-team" id="card-yellow">
+        <div class="team-header">
+          <span class="team-dot"></span>
+          <span class="team-name">YELLOW TEAM</span>
+        </div>
+        <div class="team-count"><span id="count-yellow">20</span><span class="total">/20</span></div>
+      </div>
+      <div class="team-card green-team" id="card-green">
+        <div class="team-header">
+          <span class="team-dot"></span>
+          <span class="team-name">GREEN TEAM</span>
+        </div>
+        <div class="team-count"><span id="count-green">20</span><span class="total">/20</span></div>
+      </div>
+      <div class="team-card blue-team" id="card-blue">
+        <div class="team-header">
+          <span class="team-dot"></span>
+          <span class="team-name">BLUE TEAM</span>
+        </div>
+        <div class="team-count"><span id="count-blue">20</span><span class="total">/20</span></div>
+      </div>
+    </div>
+
+    <!-- Top Right: Kill Feed -->
+    <div id="kill-feed"></div>
+
+    <!-- Top Left: Minimap Radar & Economy HUD -->
+    <div id="radar-wrapper" class="glass-panel">
+      <div class="radar-title">TACTICAL RADAR</div>
+      <canvas id="minimap-canvas" width="160" height="160"></canvas>
+      <div class="coins-hud-box">
+        <span class="coin-icon">🪙</span>
+        <span id="hud-coins-val">100</span> COINS
+      </div>
+      <button id="btn-open-shop" class="btn-shop-toggle">🛒 GUN SHOP [B]</button>
+    </div>
+
+    <!-- Floating Coin Reward Notifications -->
+    <div id="coin-rewards-container"></div>
+
+    <!-- Quick Weapon Inventory HUD Bar -->
+    <div id="quick-weapon-bar" class="glass-panel">
+      <!-- Dynamically generated weapon slots -->
+    </div>
+
+    <!-- Bottom HUD: Player Health, Battery, Scope Mode -->
+    <div id="player-hud" class="glass-panel">
+      <div class="hud-left">
+        <div class="hp-section">
+          <div class="hp-label">
+            <span>HEALTH</span>
+            <span id="hp-value">100 / 100 HP</span>
+          </div>
+          <div class="hp-bar-bg">
+            <div id="hp-bar-fill" style="width: 100%;"></div>
+          </div>
+        </div>
+        <div class="ammo-section">
+          <div class="ammo-label">
+            <span id="weapon-ammo-label">LASER RIFLE AMMO</span>
+            <span id="ammo-value">10 / 10 AMMO</span>
+          </div>
+          <div class="ammo-bar-bg">
+            <div id="ammo-bar-fill" style="width: 100%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="crouch-status" id="hud-crouch-status">
+          <span class="status-icon">🧘</span>
+          <div class="status-text">
+            <span class="status-title">STANCE</span>
+            <span id="crouch-mode-text" class="status-val">STANDING [C]</span>
+          </div>
+        </div>
+        <div class="scope-status" id="hud-scope-status">
+          <span class="status-icon">🔭</span>
+          <div class="status-text">
+            <span class="status-title">AIM MODE</span>
+            <span id="scope-mode-text" class="status-val">NORMAL (Press T)</span>
+          </div>
+        </div>
+        <div class="controls-hint">
+          <span>[B] Gun Shop</span>
+          <span>[1-6 / Scroll] Swap Guns</span>
+          <span>[C] Crouch Stance</span>
+          <span>[T] Telescope Scope</span>
+          <span>[L-Click] Fire</span>
+          <span>[R] Reload</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Start Screen Overlay -->
+  <div id="start-screen" class="overlay-modal">
+    <div class="modal-content glass-card modal-wide">
+      <div class="title-glow">LASER WARS 3D</div>
+      <div class="subtitle">4-TEAM BATTLE ROYALE (80 COMBATANTS) & AI STRATEGY</div>
+
+      <div class="game-rules">
+        <div class="rule-item">
+          <div class="rule-icon">🪙</div>
+          <div class="rule-desc">
+            <strong>Coins & Gun Shop</strong>
+            <p>Eliminate players (+10 Coins) or kill the Beast (+100 Coins) to buy powerful guns in the Gun Shop!</p>
+          </div>
+        </div>
+        <div class="rule-item">
+          <div class="rule-icon">🛡️</div>
+          <div class="rule-desc">
+            <strong>Unit Roles & Tactics</strong>
+            <p>Assign custom roles to every unit: <strong>Hold Line</strong>, <strong>Flank</strong>, <strong>Sniper</strong>, <strong>Bodyguard</strong>, <strong>Scout</strong>, or <strong>Defender</strong>!</p>
+          </div>
+        </div>
+        <div class="rule-item">
+          <div class="rule-icon">🔭</div>
+          <div class="rule-desc">
+            <strong>Weapon Controls</strong>
+            <p>Press <strong>B</strong> for Shop, <strong>1-6</strong> or <strong>Mouse Wheel</strong> to switch guns, <strong>T</strong> for Scope.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Multiplayer Room Code & Lobby Panel -->
+      <div id="multiplayer-lobby-panel" class="mp-lobby-card glass-panel">
+        <div class="mp-header">
+          <div class="mp-title">
+            <span class="mp-icon">🌐</span>
+            <span class="mp-text">MULTIPLAYER LOBBY CODE</span>
+          </div>
+          <div class="mp-code-box">
+            <span class="code-label">YOUR ROOM CODE:</span>
+            <div id="mp-room-code-display" class="code-badge">57829</div>
+            <button id="btn-copy-code" class="btn-copy" type="button" title="Copy Room Code">📋 COPY CODE</button>
+          </div>
+        </div>
+
+        <div class="mp-join-row">
+          <div class="join-input-group">
+            <label for="input-room-code">🔑 Join Game Code:</label>
+            <input type="text" id="input-room-code" placeholder="ENTER 5-DIGIT CODE" maxlength="5" pattern="[0-9]*" />
+            <button id="btn-join-room" class="btn-join-lobby" type="button">JOIN GAME</button>
+          </div>
+          <div id="mp-status-banner" class="mp-status-info">
+            Status: Hosting Room 57829 (You are RED TEAM). Share code for others to join!
+          </div>
+        </div>
+
+        <!-- 4-Team Player Assignment Grid -->
+        <div class="mp-team-slots">
+          <div class="mp-slot slot-red active" id="slot-red">
+            <div class="slot-header"><span class="team-dot dot-red"></span> RED TEAM (Player 1 / Host)</div>
+            <div class="slot-player-name" id="name-red">Player 1 (Host - You)</div>
+          </div>
+          <div class="mp-slot slot-green" id="slot-green">
+            <div class="slot-header"><span class="team-dot dot-green"></span> GREEN TEAM (Player 2)</div>
+            <div class="slot-player-name" id="name-green">Waiting for Player 2...</div>
+          </div>
+          <div class="mp-slot slot-yellow" id="slot-yellow">
+            <div class="slot-header"><span class="team-dot dot-yellow"></span> YELLOW TEAM (Player 3)</div>
+            <div class="slot-player-name" id="name-yellow">Waiting for Player 3...</div>
+          </div>
+          <div class="mp-slot slot-blue" id="slot-blue">
+            <div class="slot-header"><span class="team-dot dot-blue"></span> BLUE TEAM (Player 4)</div>
+            <div class="slot-player-name" id="name-blue">Waiting for Player 4...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tactical AI Programming Panel with Interactive Arena Map -->
+      <div class="ai-program-card">
+        <div class="program-header">🗺️ ARENA TACTICAL MAP & SQUAD PROGRAMMING</div>
+        <div class="tactical-map-layout">
+          <!-- Interactive 2D Map Canvas -->
+          <div class="canvas-wrapper">
+            <canvas id="tactical-map-canvas" width="460" height="460"></canvas>
+            <div class="canvas-hint">💡 Click any unit dot to select & program role, then click map spot to assign movement waypoint!</div>
+            <div class="start-action-row">
+              <button id="btn-open-shop-menu" class="btn-secondary btn-shop-menu">🛒 OPEN GUN SHOP</button>
+              <button id="btn-start" class="btn-primary">DEPLOY TO ARENA</button>
+            </div>
+          </div>
+
+          <!-- Tactical Control Sidebar -->
+          <div class="tactical-controls">
+            <div class="program-field">
+              <label for="select-unit-target">👉 Select Unit to Program:</label>
+              <select id="select-unit-target" class="program-select">
+                <option value="all" selected>⭐ ALL RED ALLIES (Squad Order)</option>
+                <optgroup label="--- RED TEAM ALLIES ---">
+                  <option value="bot_red_1">Red_Unit_1</option>
+                  <option value="bot_red_2">Red_Unit_2</option>
+                  <option value="bot_red_3">Red_Unit_3</option>
+                  <option value="bot_red_4">Red_Unit_4</option>
+                  <option value="bot_red_5">Red_Unit_5</option>
+                  <option value="bot_red_6">Red_Unit_6</option>
+                  <option value="bot_red_7">Red_Unit_7</option>
+                  <option value="bot_red_8">Red_Unit_8</option>
+                  <option value="bot_red_9">Red_Unit_9</option>
+                  <option value="bot_red_10">Red_Unit_10</option>
+                  <option value="bot_red_11">Red_Unit_11</option>
+                  <option value="bot_red_12">Red_Unit_12</option>
+                  <option value="bot_red_13">Red_Unit_13</option>
+                  <option value="bot_red_14">Red_Unit_14</option>
+                  <option value="bot_red_15">Red_Unit_15</option>
+                  <option value="bot_red_16">Red_Unit_16</option>
+                  <option value="bot_red_17">Red_Unit_17</option>
+                  <option value="bot_red_18">Red_Unit_18</option>
+                  <option value="bot_red_19">Red_Unit_19</option>
+                </optgroup>
+              </select>
+            </div>
+
+            <div class="waypoint-action-row">
+              <button id="btn-preset-tower" class="btn-sub-action">🏰 Rush Center Tower</button>
+              <button id="btn-preset-flank" class="btn-sub-action">🛡️ Flank Left Cover</button>
+              <button id="btn-clear-selected-wp" class="btn-sub-action btn-danger-action">❌ Clear Selected</button>
+              <button id="btn-clear-all-wp" class="btn-sub-action btn-danger-action">🗑️ Reset All</button>
+            </div>
+
+            <!-- Squad Role Breakdown Matrix (Configure Every Unit's Role) -->
+            <div class="squad-roster-container">
+              <div class="squad-roster-header">
+                <span>👥 SQUAD ROSTER (CUSTOM ROLE PER UNIT)</span>
+                <span style="font-size: 0.75rem; color: #a0c0e0;">19 Red Combatants</span>
+              </div>
+              <div class="squad-preset-actions">
+                <button id="btn-preset-random-roles" class="btn-preset-role" type="button">🎲 Randomize Diverse Roles</button>
+                <button id="btn-preset-defensive" class="btn-preset-role" type="button">🛡️ Defensive Formation</button>
+                <button id="btn-preset-assault" class="btn-preset-role" type="button">🔥 All-Out Assault</button>
+                <button id="btn-preset-snipers" class="btn-preset-role" type="button">🎯 Sniper & Escorts</button>
+              </div>
+              <div id="squad-roster-grid" class="squad-roster-grid">
+                <!-- Dynamically populated per-unit role cards -->
+              </div>
+            </div>
+
+            <button id="btn-program-ai" class="btn-program">APPLY SQUAD TACTICS</button>
+            <div id="program-status" class="program-status-msg">Status: Click map spot to assign movement waypoint!</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="keybinds-bar">
+        <span><strong>W, S, A, D</strong>: Move</span>
+        <span><strong>Mouse</strong>: Look</span>
+        <span><strong>B Key</strong>: Gun Shop</span>
+        <span><strong>1-9 / Scroll</strong>: Weapon Select</span>
+        <span><strong>T Key</strong>: Telescope Scope</span>
+        <span><strong>Left Click</strong>: Fire Weapon</span>
+        <span><strong>R Key</strong>: Reload</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interactive Gun Shop Modal Overlay -->
+  <div id="shop-modal" class="overlay-modal hidden">
+    <div class="modal-content glass-card modal-extra-wide">
+      <div class="shop-header">
+        <div class="shop-title">
+          <span class="shop-icon">🛒</span>
+          <h2>ARMORY & GUN SHOP</h2>
+        </div>
+        <div class="shop-balance">
+          <span class="coin-icon">🪙</span>
+          <span id="shop-coins-val">100</span> COINS
+        </div>
+        <button id="btn-close-shop" class="btn-close-modal">✕</button>
+      </div>
+      <div class="shop-subtitle">
+        Earn <strong>10 Coins</strong> per player kill and <strong>100 Coins</strong> per Beast kill! Buy and equip unique weapons below:
+      </div>
+
+      <div class="weapons-grid" id="weapons-shop-grid">
+        <!-- Weapon cards injected dynamically via JavaScript -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Beast Awoken Announcement Banner -->
+  <div id="beast-awoken-banner" class="beast-awoken-banner hidden">
+    <div class="beast-banner-content">
+      <div class="beast-icon">👾</div>
+      <div class="beast-title">THE BEAST HAS AWOKEN!</div>
+      <div class="beast-sub">A giant tentacled stickman has entered the arena!</div>
+    </div>
+  </div>
+
+  <!-- Player Respawn Screen Overlay -->
+  <div id="respawn-screen" class="overlay-modal hidden">
+    <div class="modal-content glass-card">
+      <h1 class="defeat-header">YOU WERE ELIMINATED!</h1>
+      <p id="respawn-subtitle" class="respawn-subtitle">Red Team is still fighting in the arena.</p>
+      <div id="no-respawn-msg" class="no-respawn-msg hidden">⚠️ RESPAWNING DISABLED - A TEAM HAS BEEN ELIMINATED!</div>
+      <button id="btn-respawn" class="btn-primary btn-respawn-glow">RESPAWN BACK TO BASE</button>
+    </div>
+  </div>
+
+  <!-- Match Over Screen Overlay -->
+  <div id="game-over-screen" class="overlay-modal hidden">
+    <div class="modal-content glass-card">
+      <h1 id="victory-title" class="victory-header">VICTORY!</h1>
+      <div id="winning-team-banner" class="winner-banner">RED TEAM SURVIVED</div>
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <span class="stat-num" id="stat-kills">0</span>
+          <span class="stat-label">ENEMIES ELIMINATED</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-num" id="stat-damage">0</span>
+          <span class="stat-label">DAMAGE DEALT</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-num" id="stat-accuracy">0%</span>
+          <span class="stat-label">ACCURACY</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-num" id="stat-team-rank">#1</span>
+          <span class="stat-label">TEAM RANKING</span>
+        </div>
+      </div>
+
+      <button id="btn-restart" class="btn-primary">PLAY AGAIN</button>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
